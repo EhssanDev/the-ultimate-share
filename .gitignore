@@ -1,0 +1,5 @@
+*.apk
+build/
+.gradle/
+bin/
+obj/

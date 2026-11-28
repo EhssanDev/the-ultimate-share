@@ -262,7 +262,10 @@ class MainActivity : Activity() {
                 c.addView(pb, LinearLayout.LayoutParams(-1, dp(6)).also { it.topMargin = dp(10) })
             }
             val u = t.uri
-            if (t.incoming && t.state == 1 && u != null) c.setOnClickListener { open(u) }
+            if (t.incoming && t.state == 1 && u != null) {
+                c.setOnClickListener { open(u) }
+                if (t.title.lowercase().endsWith(".apk")) top.addView(label("  INSTALL", 11f, accent, "sans-serif-medium", 0.1f))
+            }
             activityBox.addView(c, LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(8) })
         }
     }
@@ -276,8 +279,15 @@ class MainActivity : Activity() {
     }
 
     private fun open(u: Uri) {
+        val mime = contentResolver.getType(u) ?: "*/*"
+        val apk = mime == "application/vnd.android.package-archive"
+        if (apk && !packageManager.canRequestPackageInstalls()) {
+            Toast.makeText(this, "Allow Ultimate Share to install apps, then tap the file again", Toast.LENGTH_LONG).show()
+            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            return
+        }
         try {
-            startActivity(Intent(Intent.ACTION_VIEW).setData(u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(u, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: Exception) {
             Toast.makeText(this, "No app available to open it", Toast.LENGTH_SHORT).show()
         }
@@ -349,6 +359,7 @@ class MainActivity : Activity() {
 
     private fun handleIntent(i: Intent?) {
         if (i == null) return
+        i.getStringExtra("install")?.let { i.removeExtra("install"); open(Uri.parse(it)) }
         val uris = ArrayList<Uri>()
         if (i.action == Intent.ACTION_SEND) {
             @Suppress("DEPRECATION")

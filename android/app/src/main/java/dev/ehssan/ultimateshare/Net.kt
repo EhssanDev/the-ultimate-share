@@ -459,6 +459,8 @@ object Hub {
         var os: OutputStream? = null
         var uri: Uri? = null
         var count = 0
+        var lastUri: Uri? = null
+        var lastName = ""
         try {
             while (true) {
                 val (type, data) = ch.recv()
@@ -491,7 +493,8 @@ object Hub {
                         val cv = ContentValues()
                         cv.put(MediaStore.Downloads.IS_PENDING, 0)
                         ctx.contentResolver.update(uri!!, cv, null, null)
-                        cur?.let { it.state = 1; it.uri = uri }
+                        cur?.let { it.state = 1; it.uri = uri; lastName = it.title }
+                        lastUri = uri
                         count++
                         cur = null
                         changed()
@@ -516,7 +519,8 @@ object Hub {
                     Chan.DONE -> {
                         ch.send(Chan.ACK)
                         ch.flush()
-                        if (count > 0) notify("Received from ${p.name}", if (count == 1) "1 file saved to Downloads/UltimateShare" else "$count files saved to Downloads/UltimateShare")
+                        if (count == 1 && lastName.lowercase().endsWith(".apk")) notify("Received ${lastName}", "Tap to install", lastUri)
+                        else if (count > 0) notify("Received from ${p.name}", if (count == 1) "1 file saved to Downloads/UltimateShare" else "$count files saved to Downloads/UltimateShare")
                         return
                     }
                 }
@@ -635,10 +639,12 @@ object Hub {
 
     // ---------- notifications ----------
 
-    fun notify(title: String, text: String) {
+    fun notify(title: String, text: String, install: Uri? = null) {
         try {
             val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val pi = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            val it = Intent(ctx, MainActivity::class.java)
+            if (install != null) it.putExtra("install", install.toString())
+            val pi = PendingIntent.getActivity(ctx, notifId, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val n = Notification.Builder(ctx, ShareService.CH_RECV)
                 .setSmallIcon(R.drawable.ic_share)
                 .setContentTitle(title)

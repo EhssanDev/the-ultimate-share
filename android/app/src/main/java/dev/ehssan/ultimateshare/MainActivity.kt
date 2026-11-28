@@ -401,7 +401,7 @@ class MainActivity : Activity() {
 
         sheetRefresh = {
             nearby.removeAllViews()
-            val cands = Hub.peers.values.filter { it.online && it.id !in Hub.paired && it.pairing }
+            val cands = Hub.peers.values.filter { it.online && !Hub.paired.containsKey(it.id) && it.pairing }
             if (cands.isEmpty()) nearby.addView(label("Searching…", 13f, sub).also { it.setPadding(0, dp(10), 0, 0) })
             for (p in cands) {
                 val b = button(p.name + "  ·  " + p.os, false) { askCode(p) }

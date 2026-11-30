@@ -434,7 +434,12 @@ object Hub {
         writeMsg(out, JSONObject().put("t", "pair4").put("mac", Cr.b64(Cr.hm(z, "A", code, e.pub, pubB))))
         val id = m.getString("id")
         val key = Cr.hm(z, "key")
-        paired[id] = Paired(id, m.optString("name", "Device"), m.optString("os"), key)
+        val name = m.optString("name", "Device")
+        val os = m.optString("os")
+        // Re-pairing the same device after a reinstall gives it a new id; drop any other entry
+        // with the same name+os so it doesn't linger as a permanently-offline duplicate.
+        paired.entries.removeAll { it.key != id && it.value.name == name && it.value.os == os }
+        paired[id] = Paired(id, name, os, key)
         pairCode = null
         save()
         changed()
@@ -560,7 +565,10 @@ object Hub {
                     if (r4.optString("t") != "pair4") throw IOException(r4.optString("m", "Wrong code"))
                     if (!Cr.eq(Cr.hm(z, "A", code, pubA, e.pub), Cr.unb64(r4.getString("mac")))) throw IOException("Verification failed")
                     val id = r.getString("id")
-                    paired[id] = Paired(id, r.optString("name", "Device"), r.optString("os"), Cr.hm(z, "key"))
+                    val name = r.optString("name", "Device")
+                    val os = r.optString("os")
+                    paired.entries.removeAll { it.key != id && it.value.name == name && it.value.os == os }
+                    paired[id] = Paired(id, name, os, Cr.hm(z, "key"))
                     selected.add(id)
                     save()
                 }

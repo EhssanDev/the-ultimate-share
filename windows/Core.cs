@@ -295,7 +295,10 @@ public static class Hub
     {
         lock (Lock)
         {
-            Cfg.Paired.RemoveAll(p => p.Id == id);
+            // Re-pairing the same phone/PC after a reinstall or a cleared app gives it a new id,
+            // which used to leave the old entry behind as a permanently-offline duplicate. Drop any
+            // other entry with the same name+os so the device list only ever shows it once.
+            Cfg.Paired.RemoveAll(p => p.Id == id || (p.Name == name && p.Os == os));
             Cfg.Paired.Add(new Paired { Id = id, Name = name, Os = os, Key = Cr.B64(key) });
             if (!Cfg.Selected.Contains(id)) Cfg.Selected.Add(id);
         }
@@ -643,11 +646,22 @@ public static class Hub
             }
             catch (Exception ex)
             {
-                foreach (var t in ts) if (t.State == 0) { t.State = 2; t.Msg = ex.Message; }
+                var msg = FriendlyError(ex);
+                foreach (var t in ts) if (t.State == 0) { t.State = 2; t.Msg = msg; }
             }
             finally { Fire(); }
         });
     }
+
+    /// The connection dropping mid-transfer (EndOfStreamException / SocketException) almost always
+    /// means the receiving device's OS cut its Wi-Fi in the background (battery/power saving),
+    /// not a bug in the transfer itself — surface that instead of the raw .NET exception text.
+    static string FriendlyError(Exception ex) => ex switch
+    {
+        EndOfStreamException => "Connection dropped mid-transfer — keep the other device's screen on, or exclude this app from its battery/Wi-Fi power-saving.",
+        SocketException => "Connection dropped mid-transfer — keep the other device's screen on, or exclude this app from its battery/Wi-Fi power-saving.",
+        _ => ex.Message
+    };
 
     public static void SendFiles(IEnumerable<string> paths)
     {
